@@ -43,6 +43,8 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.SocketAddress;
 import java.security.GeneralSecurityException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.ReentrantLock;
 
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLServerSocket;
@@ -55,9 +57,22 @@ import javax.net.ssl.SSLSocket;
  */
 class TCPListener implements Listener {
 
+    /**
+     * Maximum time {@link #close()} waits for the listener thread to leave {@link ServerSocket#accept()}.
+     */
+    private static final long ACCEPT_EXIT_TIMEOUT_MS = 5000;
+
     private final Connection conn;
     private final TCPProtocolHandler handler;
     private final ServerSocket ss;
+
+    /**
+     * Held by the listener thread while it is inside {@link ServerSocket#accept()}. On Linux, the kernel
+     * socket stays in LISTEN state until the accepting thread has left its blocking poll()/accept() call,
+     * even after {@link ServerSocket#close()} has returned, so a bind to the same port right after close()
+     * can fail with "Address already in use". {@link #close()} acquires this lock to wait for that.
+     */
+    private final ReentrantLock acceptLock = new ReentrantLock();
 
     public TCPListener(Connection conn, TCPProtocolHandler handler)
             throws IOException, GeneralSecurityException {
@@ -96,7 +111,7 @@ class TCPListener implements Listener {
         try {
             while (!ss.isClosed()) {
                 Connection.LOG.debug("Wait for connection on {}", sockAddr);
-                Socket s = ss.accept();
+                Socket s = accept();
                 ConnectionMonitor monitor = conn.getDevice() != null
                         ? conn.getDevice().getConnectionMonitor()
                         : null;
@@ -137,18 +152,52 @@ class TCPListener implements Listener {
         Connection.LOG.info("Stop TCP Listener on {}", sockAddr);
     }
 
+    private Socket accept() throws IOException {
+        acceptLock.lock();
+        try {
+            return ss.accept();
+        } finally {
+            acceptLock.unlock();
+        }
+    }
 
     @Override
     public SocketAddress getEndPoint() {
         return ss.getLocalSocketAddress();
     }
 
+    /**
+     * Closes the server socket and waits (bounded) until the listener thread has left
+     * {@link ServerSocket#accept()}, so that the port is released by the OS when this method
+     * returns and can be bound again immediately.
+     */
     @Override
     public void close() throws IOException {
          try {
             ss.close();
         } catch (Throwable e) {
             // Ignore errors when closing the server socket.
+        }
+        awaitAcceptExited();
+    }
+
+    private void awaitAcceptExited() {
+        boolean interrupted = Thread.interrupted(); // a stale interrupt must not skip the wait
+        try {
+            if (acceptLock.tryLock(ACCEPT_EXIT_TIMEOUT_MS, TimeUnit.MILLISECONDS)) {
+                acceptLock.unlock();
+            } else {
+                Connection.LOG.warn("TCP Listener on {} did not leave accept() within {} ms after close",
+                        ss.getLocalSocketAddress(), ACCEPT_EXIT_TIMEOUT_MS);
+            }
+        } catch (InterruptedException e) {
+            interrupted = true;
+            Connection.LOG.warn("Interrupted while waiting for TCP Listener on {} to leave accept()",
+                    ss.getLocalSocketAddress());
+        } finally {
+            if (interrupted) {
+                Thread.currentThread().interrupt();
+            }
         }
     }
 }

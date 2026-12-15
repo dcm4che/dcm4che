@@ -248,6 +248,11 @@ public class NativeImageReader extends ImageReader implements Closeable {
     @Override
     public BufferedImage read(int imageIndex, ImageReadParam param) throws IOException {
         PlanarImage img = getNativeImage(param);
+        if (img != null && (img.width() == 0 || img.height() == 0)) {
+            // The native library returns an empty image when it cannot open or decode the data
+            img.release();
+            throw new IOException("Cannot read the compressed pixel data of frame " + imageIndex);
+        }
         BufferedImage bufferedImage = ImageConversion.toBufferedImage(img);
         if (img != null) {
             img.release();

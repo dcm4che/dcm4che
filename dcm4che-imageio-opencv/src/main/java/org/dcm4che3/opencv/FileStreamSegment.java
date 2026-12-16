@@ -45,6 +45,8 @@ import java.io.File;
 
 import org.dcm4che3.imageio.codec.ImageDescriptor;
 
+import org.weasis.opencv.natives.NativePaths;
+
 /**
  * @author Nicolas Roduit
  * @since Mar 2018
@@ -55,12 +57,21 @@ class FileStreamSegment extends StreamSegment {
 
     FileStreamSegment(File file, long[] startPos, long[] length, ImageDescriptor imageDescriptor) {
         super(startPos, length, imageDescriptor);
-        this.filePath = file.getAbsolutePath();
+        this.filePath = toNativePath(file);
     }
 
     FileStreamSegment(ExtendSegmentedInputImageStream stream) {
         super(stream.getSegmentPositions(), stream.getSegmentLengths(), stream.getImageDescriptor());
-        this.filePath = stream.getFile().getAbsolutePath();
+        this.filePath = toNativePath(stream.getFile());
+    }
+
+    /**
+     * The native library opens the file itself. On Windows its file functions refuse a path of 260
+     * characters or more as written, so the path is given absolute and, on Windows, normalized and in
+     * its extended-length form when it is long.
+     */
+    private static String toNativePath(File file) {
+        return NativePaths.toNativePath(file.toPath());
     }
 
     public String getFilePath() {

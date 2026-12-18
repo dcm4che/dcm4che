@@ -3433,7 +3433,8 @@ public class Attributes implements Serializable {
         int creatorTag = 0;
         for (int i = 0; i < keysSize; i++) {
             int tag = keyTags[i];
-            if (TagUtils.isPrivateCreator(tag))
+            // Specific Character Set decodes the keys; it does not constrain a match (PS3.4 C.2.2.2).
+            if (tag == Tag.SpecificCharacterSet || TagUtils.isPrivateCreator(tag))
                 continue;
 
             if (TagUtils.isPrivateGroup(tag)) {

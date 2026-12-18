@@ -61,6 +61,33 @@ import static org.junit.Assert.fail;
 public class AttributesTest {
 
     @Test
+    public void testMatchesIgnoresSpecificCharacterSet() {
+        Attributes record = new Attributes();
+        record.setString(Tag.PatientID, VR.LO, "P1");
+        Attributes keys = new Attributes();
+        keys.setString(Tag.PatientID, VR.LO, "P1");
+        assertTrue(record.matches(keys, false, false));
+
+        keys.setString(Tag.SpecificCharacterSet, VR.CS, "ISO_IR 192");
+        assertTrue(record.matches(keys, false, false));
+
+        keys.setString(Tag.PatientID, VR.LO, "P2");
+        assertFalse(record.matches(keys, false, false));
+    }
+
+    @Test
+    public void testMatchesDecodesKeysWithTheirSpecificCharacterSet() {
+        Attributes record = new Attributes();
+        record.setString(Tag.SpecificCharacterSet, VR.CS, "ISO_IR 100");
+        record.setString(Tag.PatientName, VR.PN, "TEST^Andr\u00e9");
+
+        Attributes keys = new Attributes();
+        keys.setString(Tag.SpecificCharacterSet, VR.CS, "ISO_IR 192");
+        keys.setBytes(Tag.PatientName, VR.PN, "TEST^Andr\u00e9".getBytes(StandardCharsets.UTF_8));
+        assertTrue(record.matches(keys, false, false));
+    }
+
+    @Test
     public void testCreatorTagOf() {
         Attributes a = new Attributes();
         a.setString(0x00090010, VR.LO, "CREATOR1");

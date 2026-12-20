@@ -269,6 +269,8 @@ public class HL7Rcv {
     }
 
     private void storeToFile(byte[] data, File f) throws IOException {
+        if (!f.getCanonicalFile().toPath().startsWith(new File(storageDir).getCanonicalFile().toPath()))
+            throw new IOException("File outside storage directory: " + f);
         Connection.LOG.info("M-WRITE {}", f);
         f.getParentFile().mkdirs();
         FileOutputStream out = new FileOutputStream(f);

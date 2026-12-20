@@ -72,6 +72,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
 
 /**
  * @author Gunter Zeilinger <gunterze@gmail.com>
@@ -80,6 +81,7 @@ import java.util.concurrent.TimeUnit;
 public class GetSCU {
     
     private static final Logger LOG = LoggerFactory.getLogger(GetSCU.class); 
+    private static final Pattern UID_PATTERN = Pattern.compile("^[0-2]((\\.0)|(\\.[1-9][0-9]*))*$");
 
     public static enum InformationModel {
         PatientRoot(UID.PatientRootQueryRetrieveInformationModelGet, "STUDY"),
@@ -133,7 +135,7 @@ public class GetSCU {
             String iuid = rq.getString(Tag.AffectedSOPInstanceUID);
             String cuid = rq.getString(Tag.AffectedSOPClassUID);
             String tsuid = pc.getTransferSyntax();
-            File file = new File(storageDir, iuid );
+            File file = new File(storageDir, validateUID(iuid));
             try {
                 storeTo(as, as.createFileMetaInformation(iuid, cuid, tsuid),
                         data, file);
@@ -178,6 +180,13 @@ public class GetSCU {
         return keys;
     }
     
+    private static String validateUID(String iuid) throws DicomServiceException {
+        if (!UID_PATTERN.matcher(iuid).matches()) {
+            throw new DicomServiceException(Status.ProcessingFailure, "Invalid Affected SOP Instance UID: " + iuid);
+        }
+        return iuid;
+    }
+
     private void storeTo(Association as, Attributes fmi, 
             PDVInputStream data, File file) throws IOException  {
         LOG.info("{}: M-WRITE {}", as, file);

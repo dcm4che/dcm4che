@@ -45,6 +45,7 @@ import java.util.ResourceBundle;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.regex.Pattern;
 
 import org.apache.commons.cli.CommandLine;
 import org.apache.commons.cli.Option;
@@ -82,6 +83,7 @@ public class MppsSCP {
             ResourceBundle.getBundle("org.dcm4che3.tool.mppsscp.messages");
 
    private static final Logger LOG = LoggerFactory.getLogger(MppsSCP.class);
+   private static final Pattern UID_PATTERN = Pattern.compile("^[0-2]((\\.0)|(\\.[1-9][0-9]*))*$");
 
    private final Device device = new Device("mppsscp");
    private final ApplicationEntity ae = new ApplicationEntity("*");
@@ -259,7 +261,7 @@ public class MppsSCP {
             return null;
         String cuid = rq.getString(Tag.AffectedSOPClassUID);
         String iuid = rq.getString(Tag.AffectedSOPInstanceUID);
-        File file = new File(storageDir, iuid);
+        File file = new File(storageDir, validateUID(iuid));
         if (file.exists())
             throw new DicomServiceException(Status.DuplicateSOPinstance).
                 setUID(Tag.AffectedSOPInstanceUID, iuid);
@@ -291,7 +293,7 @@ public class MppsSCP {
             return null;
         String cuid = rq.getString(Tag.RequestedSOPClassUID);
         String iuid = rq.getString(Tag.RequestedSOPInstanceUID);
-        File file = new File(storageDir, iuid);
+        File file = new File(storageDir, validateUID(iuid));
         if (!file.exists())
             throw new DicomServiceException(Status.NoSuchObjectInstance).
                 setUID(Tag.AffectedSOPInstanceUID, iuid);
@@ -324,5 +326,12 @@ public class MppsSCP {
             SafeClose.close(out);
         }
         return null;
+    }
+
+    private static String validateUID(String iuid) throws DicomServiceException {
+        if (!UID_PATTERN.matcher(iuid).matches()) {
+            throw new DicomServiceException(Status.InvalidObjectInstance, "Invalid SOP Instance UID: " + iuid);
+        }
+        return iuid;
     }
 }

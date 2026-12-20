@@ -45,6 +45,7 @@ import java.util.ResourceBundle;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.regex.Pattern;
 
 import org.apache.commons.cli.CommandLine;
 import org.apache.commons.cli.Option;
@@ -80,6 +81,7 @@ import org.slf4j.LoggerFactory;
 public class IanSCP extends Device {
 
    private static final Logger LOG = LoggerFactory.getLogger(IanSCP.class);
+   private static final Pattern UID_PATTERN = Pattern.compile("^[0-2]((\\.0)|(\\.[1-9][0-9]*))*$");
 
    private static ResourceBundle rb =
             ResourceBundle.getBundle("org.dcm4che3.tool.ianscp.messages");
@@ -229,7 +231,7 @@ public class IanSCP extends Device {
             return null;
         String cuid = rq.getString(Tag.AffectedSOPClassUID);
         String iuid = rq.getString(Tag.AffectedSOPInstanceUID);
-        File file = new File(storageDir, iuid);
+        File file = new File(storageDir, validateUID(iuid));
         if (file.exists())
             throw new DicomServiceException(Status.DuplicateSOPinstance).
                 setUID(Tag.AffectedSOPInstanceUID, iuid);
@@ -248,5 +250,12 @@ public class IanSCP extends Device {
             SafeClose.close(out);
         }
         return null;
+    }
+
+    private static String validateUID(String iuid) throws DicomServiceException {
+        if (!UID_PATTERN.matcher(iuid).matches()) {
+            throw new DicomServiceException(Status.InvalidObjectInstance, "Invalid SOP Instance UID: " + iuid);
+        }
+        return iuid;
     }
 }

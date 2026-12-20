@@ -52,6 +52,7 @@ import java.util.ResourceBundle;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.regex.Pattern;
 
 import org.apache.commons.cli.CommandLine;
 import org.apache.commons.cli.MissingOptionException;
@@ -102,6 +103,7 @@ import org.slf4j.LoggerFactory;
 public class DcmQRSCP {
 
     static final Logger LOG = LoggerFactory.getLogger(DcmQRSCP.class);
+    private static final Pattern UID_PATTERN = Pattern.compile("^[0-2]((\\.0)|(\\.[1-9][0-9]*))*$");
 
     private static final EnumSet<QueryRetrieveLevel2> PATIENT_ROOT_LEVELS = EnumSet.of(
             QueryRetrieveLevel2.PATIENT,
@@ -156,7 +158,7 @@ public class DcmQRSCP {
             String cuid = rq.getString(Tag.AffectedSOPClassUID);
             String iuid = rq.getString(Tag.AffectedSOPInstanceUID);
             String tsuid = pc.getTransferSyntax();
-            File file = new File(storageDir, iuid);
+            File file = new File(storageDir, validateUID(iuid));
             try {
                 Attributes fmi = as.createFileMetaInformation(iuid, cuid, tsuid);
                 storeTo(as, fmi, data, file);
@@ -177,6 +179,13 @@ public class DcmQRSCP {
             }
         }
     };
+
+    private static String validateUID(String iuid) throws DicomServiceException {
+        if (!UID_PATTERN.matcher(iuid).matches()) {
+            throw new DicomServiceException(Status.ProcessingFailure, "Invalid Affected SOP Instance UID: " + iuid);
+        }
+        return iuid;
+    }
 
     private final class StgCmtSCPImpl extends AbstractDicomService {
 

@@ -38,10 +38,12 @@
 
 package org.dcm4che3.data;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
 
+import org.dcm4che3.io.DicomOutputStream;
 import org.dcm4che3.util.ByteUtils;
 import org.dcm4che3.util.StringUtils;
 import org.junit.Test;
@@ -140,6 +142,46 @@ public class AttributesTest {
         a2.setString(Tag.InstanceNumber, VR.IS, "IMG0077");
         assertTrue(a1.equals(a2));
         assertEquals("54", a2.getString(Tag.ReferencedFrameNumber));
+    }
+
+    @Test
+    public void testGetAbsentIS() {
+        Attributes a = new Attributes();
+        a.setString(Tag.ReferencedFrameNumber, VR.IS, "1", "", "3");
+        assertEquals(-1, a.getInt(Tag.ReferencedFrameNumber, 1, -1));
+        assertEquals(-1L, a.getLong(Tag.ReferencedFrameNumber, 1, -1L));
+        assertNull(a.getString(Tag.ReferencedFrameNumber, 1));
+    }
+
+    @Test
+    public void testGetMinIntIS() {
+        Attributes a = new Attributes();
+        a.setString(Tag.ReferencedFrameNumber, VR.IS, "-2147483648", "5");
+        assertEquals(Integer.MIN_VALUE, a.getInt(Tag.ReferencedFrameNumber, 0, -1));
+        assertEquals(Integer.MIN_VALUE, a.getLong(Tag.ReferencedFrameNumber, 0, -1L));
+        assertEquals("-2147483648", a.getString(Tag.ReferencedFrameNumber, 0));
+    }
+
+    @Test
+    public void testGetIntKeepsAbsentISOnWrite() throws IOException {
+        assertEquals("1\\\\3", writeISAfterGetInt("1", "", "3"));
+    }
+
+    @Test
+    public void testGetIntKeepsMinIntISOnWrite() throws IOException {
+        assertEquals("-2147483648\\5", writeISAfterGetInt("-2147483648", "5"));
+    }
+
+    private static String writeISAfterGetInt(String... values) throws IOException {
+        Attributes a = new Attributes();
+        a.setString(Tag.ReferencedFrameNumber, VR.IS, values);
+        a.getInt(Tag.ReferencedFrameNumber, -1);
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try (DicomOutputStream dos = new DicomOutputStream(out, UID.ExplicitVRLittleEndian)) {
+            dos.writeDataset(null, a);
+        }
+        // skip tag, VR and value length
+        return new String(out.toByteArray(), 8, out.size() - 8, StandardCharsets.US_ASCII).trim();
     }
 
     @Test

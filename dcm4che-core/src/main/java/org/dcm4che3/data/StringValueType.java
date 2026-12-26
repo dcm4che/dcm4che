@@ -241,7 +241,7 @@ enum StringValueType implements ValueType {
             if (val instanceof long[]) {
                 long[] ls = (long[]) val;
                 return (valueIndex < ls.length
-                        && ls[valueIndex] != Integer.MIN_VALUE)
+                        && ls[valueIndex] != Long.MIN_VALUE)
                                 ? Long.toString(ls[valueIndex])
                                 : defVal;
             }
@@ -263,7 +263,7 @@ enum StringValueType implements ValueType {
 
             String[] ss = new String[ls.length];
             for (int i = 0; i < ls.length; i++)
-                ss[i] = ls[i] != Integer.MIN_VALUE ? Long.toString(ls[i]) : "";
+                ss[i] = ls[i] != Long.MIN_VALUE ? Long.toString(ls[i]) : "";
 
             return ss;
         }
@@ -289,7 +289,7 @@ enum StringValueType implements ValueType {
         @Override
         public long toLong(Object val, boolean bigEndian, int valueIndex, long defVal) {
             long[] is = (long[]) val;
-            return valueIndex < is.length && is[valueIndex] != Integer.MIN_VALUE
+            return valueIndex < is.length && is[valueIndex] != Long.MIN_VALUE
                     ? is[valueIndex]
                     : defVal;
         }
